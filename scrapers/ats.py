@@ -3,6 +3,7 @@ Greenhouse and Lever ATS scrapers.
 Both have public JSON APIs — no authentication, no JS rendering needed.
 """
 
+import re
 from datetime import datetime
 from .base import BaseScraper, Listing
 
@@ -14,14 +15,20 @@ def _is_intern(title: str) -> bool:
     return any(k in t for k in KEYWORDS)
 
 
-def _austin(location: str) -> bool:
-    loc = location.lower()
+def _austin(location: str, title: str = "") -> bool:
+    """Accept Austin, remote/US-wide, or unspecified office locations."""
+    # Some boards put the city in the title, e.g. "Intern (2027) - London, UK"
+    city = re.search(r"-\s*([\w .]+,\s*[A-Z]{2})\s*$", title)
+    if city:
+        return "austin" in city.group(1).lower()
+    loc = location.lower().strip()
+    if not loc:
+        return True
     # "In-Office" / "On-site" means the company's own offices — accept it since
     # we only add companies to greenhouse_boards / lever_boards if they have Austin offices.
-    return any(x in loc for x in (
-        "austin", "tx", "texas", "remote", "anywhere",
-        "united states", "us", "in-office", "on-site", "onsite", "in office",
-    )) or loc.strip() == ""
+    return re.search(
+        r"austin|\bremote\b|\banywhere\b|united states|\busa?\b|in[- ]office|on-?site", loc
+    ) is not None
 
 
 class GreenhouseScraper(BaseScraper):
@@ -63,7 +70,7 @@ class GreenhouseScraper(BaseScraper):
             if not _is_intern(title):
                 continue
             location = job.get("location", {}).get("name", "")
-            if not _austin(location):
+            if not _austin(location, title):
                 continue
             job_id = str(job.get("id", ""))
             job_url = job.get("absolute_url") or f"https://boards.greenhouse.io/{slug}/jobs/{job_id}"
@@ -124,7 +131,7 @@ class LeverScraper(BaseScraper):
                     continue
                 categories = job.get("categories", {})
                 location = categories.get("location", "") or job.get("workplaceType", "")
-                if not _austin(location):
+                if not _austin(location, title):
                     continue
                 job_url = job.get("hostedUrl") or job.get("applyUrl", "")
                 job_id = job.get("id", "")

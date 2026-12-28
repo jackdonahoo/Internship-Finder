@@ -3,16 +3,11 @@
 
 search:
   location: "Austin, TX"
-  target_season: "summer 2026"   # only keep listings for this season (or undated)
+  target_season: "summer 2027"   # only keep listings for this season (or undated)
   exclude_title_patterns:
-    - "fall 2026"
-    - "fall 2025"
     - "july to december"
     - "co-op"
     - "co op"
-    - "spring 2026"
-    - "spring 2027"
-    - "winter 2026"
     - "mid-year"
     - "part.time"
   keywords:
@@ -71,12 +66,12 @@ profile:
   last_name: "Donahoo"
   email: "${PROFILE_EMAIL}"
   phone: "${PROFILE_PHONE}"
-  linkedin_url: ""
-  github_url: ""
-  portfolio_url: ""
-  university: ""
-  major: "Computer Science"
-  gpa: ""
+  linkedin_url: "${PROFILE_LINKEDIN_URL}"
+  github_url: "${PROFILE_GITHUB_URL}"
+  portfolio_url: "${PROFILE_PORTFOLIO_URL}"
+  university: "${PROFILE_UNIVERSITY}"
+  major: "Computer Engineering"
+  gpa: "${PROFILE_GPA}"
   graduation_year: "2027"
   resume_path: "${RESUME_PATH}"
 
@@ -92,7 +87,7 @@ linkedin:
   password: "${LINKEDIN_PASSWORD}"
 
 indeed:
-  enabled: true
+  enabled: false  # Indeed blocks automated requests (403)
 
 handshake:
   enabled: false  # re-enable once TTU career center approves your account

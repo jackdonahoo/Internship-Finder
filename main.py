@@ -6,11 +6,14 @@ CS / CE / AI internships and tracks your applications.
 """
 
 import argparse
+import os
+import re
 import sys
 from datetime import datetime, timedelta
 from pathlib import Path
 
 import yaml
+from dotenv import load_dotenv
 from rich.console import Console
 from rich.table import Table
 from rich import box
@@ -19,13 +22,37 @@ from rich.prompt import Prompt, Confirm
 console = Console()
 
 
+PROJECT_ROOT = Path(__file__).resolve().parent
+
+
+def _expand_env(value):
+    """Replace ${VAR} placeholders with environment values (empty if unset)."""
+    if isinstance(value, dict):
+        return {k: _expand_env(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_expand_env(v) for v in value]
+    if isinstance(value, str):
+        return re.sub(r"\$\{(\w+)\}", lambda m: os.environ.get(m.group(1), ""), value)
+    return value
+
+
 def load_config(path: str = "config.yaml") -> dict:
     cfg_path = Path(path)
     if not cfg_path.exists():
         console.print(f"[red]Config file not found: {path}[/red]")
         sys.exit(1)
+    load_dotenv(PROJECT_ROOT / ".env")
     with open(cfg_path) as f:
-        return yaml.safe_load(f)
+        config = _expand_env(yaml.safe_load(f))
+
+    # Resolve a relative resume path against the project folder
+    profile = config.get("profile", {})
+    if profile.get("resume_path"):
+        resume = PROJECT_ROOT / Path(profile["resume_path"]).expanduser()
+        profile["resume_path"] = str(resume)
+        if not resume.is_file():
+            console.print(f"[yellow]Resume not found: {resume}[/yellow]")
+    return config
 
 
 def cmd_search(args, config: dict):
@@ -320,12 +347,24 @@ def cmd_daemon(args, config: dict):
 
 
 def _matches_season_filter(title: str, config: dict) -> bool:
-    """Return False if the listing title matches any excluded pattern."""
-    import re
+    """Keep listings for the target season, or with no season/year in the title."""
+    search = config.get("search", {})
     title_lower = title.lower()
-    for pattern in config.get("search", {}).get("exclude_title_patterns", []):
+    for pattern in search.get("exclude_title_patterns", []):
         if re.search(pattern, title_lower):
             return False
+
+    target = str(search.get("target_season", "")).lower().split()
+    if len(target) != 2:
+        return True
+    target_season, target_year = target
+
+    years = set(re.findall(r"\b20\d{2}\b", title_lower))
+    seasons = set(re.findall(r"\b(spring|summer|fall|autumn|winter)\b", title_lower))
+    if years and target_year not in years:
+        return False
+    if seasons and target_season not in seasons:
+        return False
     return True
 
 
