@@ -45,6 +45,9 @@ class Database:
             CREATE INDEX IF NOT EXISTS idx_company ON listings(company);
             CREATE INDEX IF NOT EXISTS idx_source  ON listings(source);
         """)
+        cols = {r["name"] for r in self._conn.execute("PRAGMA table_info(listings)")}
+        if "apply_url" not in cols:  # direct employer link, when the listing URL is a job board
+            self._conn.execute("ALTER TABLE listings ADD COLUMN apply_url TEXT DEFAULT ''")
         self._conn.commit()
 
     def upsert(self, listing: Listing) -> tuple:

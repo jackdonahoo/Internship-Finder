@@ -320,6 +320,33 @@ def cmd_batch_apply(args, config: dict):
     console.print(f"\n[bold]{len(applied)}/{len(rows)} tracked as applied.[/bold]")
 
 
+def cmd_fill_batch(args, config: dict):
+    """Open several applications, fill in basic details, and track what you submit."""
+    from tracker.database import Database
+    from autofill.batch import run_batch
+
+    db = Database()
+    jobs = []
+    for listing_id in dict.fromkeys(args.ids):
+        row = db._conn.execute("SELECT * FROM listings WHERE id=?", (listing_id,)).fetchone()
+        if not row:
+            console.print(f"[red]#{listing_id} not found, skipping.[/red]")
+        elif row["applied_at"]:
+            console.print(f"[dim]#{listing_id} already applied, skipping.[/dim]")
+        else:
+            jobs.append({**dict(row), "url": row["apply_url"] or row["url"]})
+    if not jobs:
+        db.close()
+        return
+
+    run_batch(jobs, config)
+
+    for job in jobs:
+        if Confirm.ask(f"Did you submit #{job['id']} {job['title']} @ {job['company']}?", default=False):
+            db.update_status(job["id"], "applied", job["notes"] or "")
+    db.close()
+
+
 def cmd_daemon(args, config: dict):
     """Run as a background daemon: scan on schedule, send daily digests."""
     import schedule
@@ -411,6 +438,10 @@ def main():
     p_batch = sub.add_parser("batch-apply", help="Open listings in Chrome and track applications")
     p_batch.add_argument("ids", type=int, nargs="+", help="Listing IDs to apply to")
     p_batch.set_defaults(func=cmd_batch_apply)
+
+    p_fill = sub.add_parser("fill-batch", help="Open and auto-fill several applications (you submit)")
+    p_fill.add_argument("ids", type=int, nargs="+", help="Listing IDs")
+    p_fill.set_defaults(func=cmd_fill_batch)
 
     p_daemon = sub.add_parser("daemon", help="Run as a background scheduler")
     p_daemon.set_defaults(func=cmd_daemon)
